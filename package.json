@@ -1,0 +1,13 @@
+{
+  "name": "stream-widget-overlay-dev",
+  "private": true,
+  "scripts": {
+    "start": "electron app",
+    "test": "electron test/app.test.js && electron test/volume.test.js",
+    "build": "electron-builder --win --x64 -c builder.json --publish never"
+  },
+  "devDependencies": {
+    "electron": "45.8.2",
+    "electron-builder": "26.18.0"
+  }
+}

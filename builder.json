@@ -1,0 +1,38 @@
+{
+  "appId": "local.obs-browser-overlay",
+  "productName": "방송 위젯 오버레이",
+  "electronVersion": "45.8.2",
+  "npmRebuild": false,
+  "directories": {
+    "app": "app",
+    "output": "release"
+  },
+  "electronLanguages": [
+    "ko",
+    "en-US"
+  ],
+  "win": {
+    "target": [
+      {
+        "target": "nsis",
+        "arch": [
+          "x64"
+        ]
+      }
+    ],
+    "icon": "icon.ico",
+    "executableName": "StreamWidgetOverlay"
+  },
+  "nsis": {
+    "oneClick": true,
+    "perMachine": false,
+    "shortcutName": "방송 위젯 오버레이",
+    "uninstallDisplayName": "방송 위젯 오버레이",
+    "createDesktopShortcut": true,
+    "runAfterFinish": true,
+    "differentialPackage": false,
+    "include": "installer.nsh",
+    "artifactName": "StreamWidgetOverlay-Setup.${ext}"
+  },
+  "publish": null
+}
