@@ -1,6 +1,6 @@
 // overlay-preload.js의 음량 조절이 실제 출력에 반영되는지 확인한다: npx electron test/volume.test.js
 const {app,BrowserWindow}=require('electron');const fs=require('fs'),path=require('path');
-const src=fs.readFileSync(path.join(__dirname,'../app/overlay-preload.js'),'utf8');
+const src=fs.readFileSync(path.join(__dirname,'../app/overlay-preload.js'),'utf8').replace(/\r\n/g,'\n'); // Windows 줄바꿈 정리
 const func=src.slice(src.indexOf('func: (key')+6,src.indexOf('\n  }\n});')+4);
 app.commandLine.appendSwitch('autoplay-policy','no-user-gesture-required');
 app.whenReady().then(async()=>{let bad=0;const L=(n,v,ok)=>{if(!ok)bad++;console.log('CHK',ok?'ok':'NG',n,JSON.stringify(v))};
