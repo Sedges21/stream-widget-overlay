@@ -1,0 +1,244 @@
+<!doctype html><html lang="ko"><script>document.documentElement.dataset.theme=location.hash==="#light"?"light":"dark"</script><meta charset="utf-8"><title>방송 위젯 오버레이</title>
+<style>
+:root{color-scheme:dark;--bg:#262626;--side:#2e2e2e;--dlg:#303030;--field:#3a3a3a;--field-h:#454545;--edge:#575757;--edge-h:#727272;--line:#3f3f3f;--sub:#b4b4b4;--fg:#dedede;--key:#c9c9c9;--key-h:#dadada;--onkey:#242424;--input:#1f1f1f;--hint:#929292;--sel:#434343;--hover:#373737;--track:#4e4e4e;--off:#9e9e9e}
+:root[data-theme=light]{color-scheme:light;--bg:#f2f2f1;--side:#e7e7e6;--dlg:#f5f5f4;--field:#ebebea;--field-h:#dededd;--edge:#b9b9b8;--edge-h:#949493;--line:#d6d6d5;--sub:#5e5e5e;--fg:#333;--key:#555;--key-h:#444;--onkey:#f5f5f4;--input:#fafaf9;--hint:#767676;--sel:#d4d4d3;--hover:#dededd;--track:#c6c6c5;--off:#737373}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0;overflow:hidden}
+body{background:var(--bg);color:var(--fg);font:15px/1.4 "Segoe UI","Malgun Gothic",system-ui,sans-serif;user-select:none;display:grid;grid-template:44px 1fr/270px 1fr}
+header{grid-column:1/3;padding:0 20px;display:flex;align-items:center;font-weight:600;-webkit-app-region:drag}
+button,input{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--key);outline-offset:2px}
+button{height:40px;padding:0 14px;border:1px solid var(--edge);border-radius:5px;background:var(--field);cursor:pointer;white-space:nowrap}
+button:hover{background:var(--field-h);border-color:var(--edge-h)}
+button:disabled{opacity:.45;pointer-events:none}
+button.key,button.on{background:var(--key);border-color:var(--key);color:var(--onkey);font-weight:600}
+button.key:hover,button.on:hover{background:var(--key-h);border-color:var(--key-h)}
+
+aside{background:var(--side);display:flex;flex-direction:column;min-height:0;padding:12px}
+#list{flex:1;min-height:50px;overflow-y:auto}
+.item{display:flex;align-items:center;height:46px;border-radius:5px;margin-bottom:4px}
+.item:hover{background:var(--hover)}
+.item.sel{background:var(--sel);box-shadow:inset 4px 0 var(--key)}
+.item .pick{flex:1;min-width:0;height:100%;border:0;background:none;text-align:left;padding:0 0 0 16px;overflow:hidden;text-overflow:ellipsis}
+.item.sel .pick{font-weight:600}
+.item.off .pick{color:var(--off)}
+.item .pick:focus-visible{outline-offset:-2px}
+.all{border-top:1px solid var(--line);margin-top:12px;padding-top:12px;display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
+.all button{display:flex;justify-content:space-between;align-items:center}
+#add{width:100%}
+.all .two{display:grid;grid-template-columns:1fr 1.12fr;gap:8px}
+#newver{margin-left:14px;height:28px;padding:0 10px;font-size:13px;-webkit-app-region:no-drag}.all .two button{justify-content:center;padding:0 4px}
+.all button>span{flex:none}.all kbd{min-width:0;margin-left:8px;overflow:hidden;text-overflow:ellipsis}
+kbd{font:12px "Segoe UI",sans-serif;color:var(--sub)}.on kbd{color:inherit;opacity:.75}
+#kf{font-size:13px}#kf:empty{display:none}
+
+main{padding:12px 24px 16px;display:flex;flex-direction:column;min-width:0;min-height:0;overflow-y:auto}
+main>*{flex:none;width:100%;max-width:820px}
+main[hidden]{display:none}
+.f{display:grid;grid-template-columns:84px 1fr;align-items:center;margin-bottom:8px}
+.f>label{color:var(--sub)}
+.box{display:flex;gap:8px;min-width:0}
+.box input{flex:1;min-width:0;height:40px;padding:0 12px;border:1px solid var(--edge);border-radius:5px;background:var(--input);user-select:text}
+.box input:focus{border-color:var(--key);outline:0}
+::placeholder{color:var(--hint)}
+#st{height:40px;margin:0 0 4px;padding-left:84px;font-size:13px;line-height:1.45;color:var(--sub);overflow:hidden;user-select:text}
+#st.error{color:var(--fg);font-weight:600}
+.grp{border-top:1px solid var(--line);padding:7px 0}
+.r{display:grid;grid-template-columns:84px 1fr 64px;align-items:center;height:36px}
+.r output{text-align:right;font-weight:600;font-variant-numeric:tabular-nums}
+.cut{display:grid;grid-template-columns:76px repeat(4,minmax(0,1fr)) auto;gap:8px;align-items:end;padding:4px 0 6px}
+.cut>span{height:34px;line-height:34px}
+.cut label{display:grid;gap:2px;font-size:12px;color:var(--sub)}
+.cut input{width:100%;height:34px;padding:0 8px;border:1px solid var(--edge);border-radius:5px;background:var(--input);color:var(--fg);font-size:15px;appearance:textfield}
+.cut input::-webkit-inner-spin-button{appearance:none}
+.cut input:focus{border-color:var(--key);outline:0}
+.cut button{height:34px;padding:0 12px}
+.t{display:flex;justify-content:space-between;align-items:center;height:38px;cursor:pointer}
+input[type=range]{appearance:none;width:100%;height:24px;margin:0;background:none;cursor:pointer}
+input[type=range]::-webkit-slider-runnable-track{height:6px;border-radius:3px;background:linear-gradient(90deg,var(--key) var(--p),var(--track) var(--p))}
+input[type=range]::-webkit-slider-thumb{appearance:none;width:18px;height:18px;margin-top:-6px;border-radius:50%;background:var(--key);border:3px solid var(--bg);box-shadow:0 0 0 1px var(--key)}
+input[type=checkbox]{appearance:none;flex:none;width:42px;height:24px;margin:0;border-radius:12px;border:2px solid var(--edge-h);background:none;position:relative;cursor:pointer;transition:background .12s}
+input[type=checkbox]::after{content:"";position:absolute;left:3px;top:3px;width:14px;height:14px;border-radius:50%;background:var(--off);transition:transform .12s}
+input[type=checkbox]:checked{background:var(--key);border-color:var(--key)}input[type=checkbox]:checked::after{transform:translateX(18px);background:var(--onkey)}
+.item input[type=checkbox]{margin:0 10px 0 8px}
+dialog{width:440px;padding:20px 24px;border:1px solid var(--edge);border-radius:8px;background:var(--dlg);color:var(--fg)}
+dialog::backdrop{background:rgba(0,0,0,.6)}
+dialog h2{margin:0 0 12px;font-size:17px}
+.k{display:grid;grid-template-columns:1fr 230px;align-items:center;height:48px}
+.k button{height:38px;padding:0 8px;font-weight:600;overflow:hidden;text-overflow:ellipsis}
+.k button.wait{background:var(--key);border-color:var(--key);color:var(--onkey)}
+#kmsg{min-height:40px;margin:8px 0 12px;font-size:13px;line-height:1.5;color:var(--sub)}#kmsg.error{color:var(--fg);font-weight:600}
+.end{display:flex;justify-content:space-between;gap:8px;margin-top:14px}#keys .end{margin-top:0}
+dialog p{margin:0 0 12px;font-size:13px;line-height:1.5;color:var(--sub)}
+#css{width:620px;max-width:calc(100vw - 40px)}
+#cssText{display:block;width:100%;height:min(300px,50vh);padding:10px 12px;border:1px solid var(--edge);border-radius:5px;background:var(--input);color:var(--fg);font:13px/1.5 Consolas,"D2Coding",monospace;resize:none;white-space:pre;user-select:text}
+#cssText:focus{border-color:var(--key);outline:0}
+#plist{max-height:240px;overflow-y:auto;margin-bottom:12px}#plist:empty::before{content:"저장한 배치가 없어요.";color:var(--sub)}
+.seg{display:flex}.seg button{height:34px;padding:0 11px;border-radius:0;margin-left:-1px}.seg button:first-child{border-radius:5px 0 0 5px}.seg button:last-child{border-radius:0 5px 5px 0}
+.p{display:flex;align-items:center;gap:6px;height:46px}.p span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.p button{height:34px;padding:0 10px}
+#presets .t,#app .t{height:44px}
+footer{margin-top:auto;padding-top:8px;display:flex;gap:8px}footer button{padding:0 12px}#del{margin-left:auto}#cssOpen.has::after{content:"";display:inline-block;width:7px;height:7px;margin:0 0 2px 7px;border-radius:50%;background:var(--fg)}
+::-webkit-scrollbar{width:10px}::-webkit-scrollbar-thumb{background:var(--edge);border:2px solid transparent;border-radius:5px;background-clip:padding-box}::-webkit-scrollbar-button{display:none}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+<header>방송 위젯 오버레이<button id="newver" hidden></button></header>
+<aside>
+<div id="list"></div>
+<button id="add">+ 오버레이 추가</button>
+<div class="all">
+<button id="edit"><span></span><kbd></kbd></button>
+<button id="click"><span></span><kbd></kbd></button>
+<button id="hide"><span></span><kbd></kbd></button>
+<div id="kf"></div>
+<div class="two"><button id="presetsOpen">배치 저장</button><button id="keysOpen">단축키 설정</button></div>
+<div class="two"><button id="appOpen">환경 설정</button><button id="quit">프로그램 종료</button></div>
+</div>
+</aside>
+<main hidden>
+<div class="f"><label for="name">이름</label><div class="box"><input id="name" maxlength="30" spellcheck="false"></div></div>
+<div class="f"><label for="url">주소</label><div class="box"><input id="url" type="password" placeholder="브라우저 소스 주소" spellcheck="false" autocomplete="off"><button id="eye">보기</button><button class="key" id="save">열기</button></div></div>
+<div id="st" role="status"></div>
+<div class="grp">
+<label class="r">가로<input type="range" id="width" min="80" max="1920" step="10"><output></output></label>
+<label class="r">세로<input type="range" id="height" min="40" max="1080" step="10"><output></output></label>
+<label class="r">확대<input type="range" id="zoom" min="50" max="200" step="5"><output></output></label>
+<div class="cut" role="group" aria-label="자르기"><span>자르기</span><label>위<input type="number" id="t" min="0"></label><label>아래<input type="number" id="b" min="0"></label><label>왼쪽<input type="number" id="l" min="0"></label><label>오른쪽<input type="number" id="r" min="0"></label><button id="uncut">해제</button></div>
+</div>
+<div class="grp">
+<label class="r">불투명도<input type="range" id="opacity" min="20" max="100" step="5"><output></output></label>
+<label class="r">글자 테두리<input type="range" id="outline" min="0" max="4" step="1"><output></output></label>
+<label class="r">검은 배경<input type="range" id="background" min="0" max="90" step="5"><output></output></label>
+<label class="r" title="새 내용이 올라오지 않으면 흐려졌다가, 올라오면 다시 또렷해져요">흐려지기<input type="range" id="idle" min="0" max="60" step="5"><output></output></label>
+</div>
+<div class="grp">
+<label class="r">음량<input type="range" id="volume" min="0" max="100" step="5"><output></output></label>
+<label class="t">소리 끄기<input type="checkbox" id="mute"></label>
+<label class="t">방송 화면에서 숨기기<input type="checkbox" id="hideFromCapture"></label>
+</div>
+<footer><button id="reload">새로고침</button><button id="cssOpen">사용자 지정 CSS</button><button id="copy">복제</button><button id="del">삭제</button></footer>
+</main>
+<dialog id="css" aria-labelledby="ct">
+<h2 id="ct">사용자 지정 CSS</h2>
+<p>OBS 브라우저 소스의 '사용자 지정 CSS' 칸에 있는 내용을 그대로 붙여넣으면 돼요.</p>
+<textarea id="cssText" spellcheck="false" wrap="off" aria-label="사용자 지정 CSS"></textarea>
+<div class="end"><button data-close>취소</button><button class="key" id="cssSave">적용</button></div>
+</dialog>
+<dialog id="presets" aria-labelledby="pt">
+<h2 id="pt">배치 저장</h2>
+<p>오버레이들의 위치, 크기, 모양, 켜고 끈 상태를 게임별로 저장해 두고 바꿔 쓸 수 있어요.</p>
+<div id="plist"></div>
+<div class="box"><input id="pname" maxlength="30" placeholder="새 배치 이름" aria-label="새 배치 이름" spellcheck="false"><button class="key" id="psave">지금 상태 저장</button></div>
+<div class="end"><span></span><button data-close>닫기</button></div>
+</dialog>
+<dialog id="app" aria-labelledby="at">
+<h2 id="at">환경 설정</h2>
+<div class="t" role="radiogroup" aria-label="화면 색" style="cursor:default">화면 색<div class="seg"><button data-theme-set="light">라이트</button><button data-theme-set="dark">다크</button><button data-theme-set="system">Windows 설정</button></div></div>
+<label class="t">Windows 시작할 때 자동 실행<input type="checkbox" id="autostart"></label>
+<label class="t">새 버전 알림<input type="checkbox" id="updateCheck"></label>
+<p id="ver" role="status" style="margin:10px 0 0"></p>
+<div class="end"><button id="check">업데이트 확인</button><button class="key" data-close>닫기</button></div>
+</dialog>
+<dialog id="keys" aria-labelledby="kt">
+<h2 id="kt">단축키 설정</h2>
+<div class="k"><span>위치 및 크기 조절</span><button data-key="edit"></button></div>
+<div class="k"><span>클릭 허용</span><button data-key="click"></button></div>
+<div class="k"><span>모두 숨기기 / 보이기</span><button data-key="hide"></button></div>
+<div id="kmsg" role="status"></div>
+<div class="end"><button id="keysReset">기본값으로 초기화</button><button class="key" id="keysClose">닫기</button></div>
+</dialog>
+<script>
+const $=i=>document.getElementById(i),Z=['width','height'],R=['zoom','opacity','outline','background','idle','volume'],C=['hideFromCapture','mute'];let cur=null,sure=null,last=null,adding=false,drawn='';
+const paint=(e,v)=>{if(v!==undefined)e.value=v;e.style.setProperty('--p',(e.value-e.min)/(e.max-e.min)*100+'%');e.nextElementSibling.textContent=e.id==='idle'?(+(v??e.value)?(v??e.value)+'초':'끔'):(v??e.value)+([...Z,'outline'].includes(e.id)?'px':'%')};
+[...Z,...R].forEach(k=>$(k).oninput=e=>{paint(e.target);api.set(cur,k,+e.target.value)});
+const K=['t','b','l','r'];K.forEach(k=>$(k).onchange=e=>api.set(cur,'crop',{[k]:+e.target.value}));$('uncut').onclick=()=>api.set(cur,'crop',{t:0,b:0,l:0,r:0});
+C.forEach(k=>$(k).onchange=e=>api.set(cur,k,e.target.checked));
+['edit','click','hide','quit'].forEach(k=>$(k).onclick=()=>api.cmd(k));['reload','copy'].forEach(k=>$(k).onclick=()=>api.cmd(k,cur));
+$('name').oninput=e=>api.set(cur,'name',e.target.value);$('name').onkeydown=e=>{if(e.key==='Enter')e.target.blur()};$('name').onblur=()=>{const i=last?.items.find(i=>i.id===cur);if(i)$('name').value=i.name};
+const rename=()=>{$('name').focus();$('name').select()};
+$('list').ondblclick=e=>{if(e.target.type!=='checkbox')rename()}; // 목록에서 더블클릭해도 이름 변경
+$('add').onclick=()=>{adding=true;api.cmd('add')};
+const mask=on=>{$('url').type=on?'password':'text';$('eye').textContent=on?'보기':'가리기';api.peek(!on)};
+$('eye').onclick=()=>mask($('url').type!=='password');
+$('save').onclick=async()=>{const r=await api.setUrl(cur,$('url').value);if(!r.ok)msg('error',r.msg)};
+$('url').onkeydown=e=>{if(e.key==='Enter')$('save').click()};
+const calm=()=>{clearTimeout(sure);sure=null;$('del').textContent='삭제';$('del').className=''};
+$('del').onclick=()=>{if(sure){calm();api.cmd('remove',cur)}else{$('del').textContent='정말 삭제';$('del').className='on';sure=setTimeout(calm,3000)}};
+function msg(k,t){$('st').textContent=t;$('st').className=k}
+/* 사용자 지정 CSS / 배치 저장 / 환경 설정 */
+document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>b.closest('dialog').close());
+$('cssOpen').onclick=()=>{$('cssText').value=last.items.find(i=>i.id===cur).css;$('css').showModal();$('cssText').focus()};
+$('cssSave').onclick=()=>{api.set(cur,'css',$('cssText').value.trim());$('css').close()};
+$('presetsOpen').onclick=()=>{$('pname').value='';$('presets').showModal()};
+$('psave').onclick=()=>{const n=$('pname').value.trim();if(!n)return $('pname').focus();api.preset('save',n);$('pname').value=''};
+$('pname').onkeydown=e=>{if(e.key==='Enter')$('psave').click()};
+const drawPresets=list=>$('plist').replaceChildren(...list.map(n=>{
+  const d=document.createElement('div'),s=document.createElement('span');d.className='p';s.textContent=n;s.title=n;
+  const mk=(t,act,done,c)=>{const b=document.createElement('button');b.textContent=t;b.className=c||'';b.setAttribute('aria-label',n+' '+t);b.onclick=()=>{api.preset(act,n);done?.(b)};return b};
+  d.append(s,mk('불러오기','apply',()=>$('presets').close(),'key'),mk('덮어쓰기','save'),mk('삭제','remove'));return d}));
+$('appOpen').onclick=()=>{$('ver').textContent='현재 버전 '+last.app.version;$('app').showModal()};
+$('autostart').onchange=e=>api.appSet('autostart',e.target.checked);$('updateCheck').onchange=e=>api.appSet('updateCheck',e.target.checked);
+$('check').onclick=async()=>{$('ver').textContent='확인하는 중';$('ver').textContent='현재 버전 '+last.app.version+'. '+await api.checkUpdate()};
+document.querySelectorAll('[data-theme-set]').forEach(b=>{b.setAttribute('role','radio');b.onclick=()=>api.appSet('theme',b.dataset.themeSet)});
+$('newver').onclick=()=>api.cmd('download');
+const NAMES={Control:'Ctrl',Return:'Enter',Up:'↑',Down:'↓',Left:'←',Right:'→',numadd:'숫자패드 +',numsub:'숫자패드 -',nummult:'숫자패드 *',numdiv:'숫자패드 /',numdec:'숫자패드 .'};
+const keyName=k=>k?k.split('+').map(p=>NAMES[p]||p.replace(/^num(\d)$/,'숫자패드 $1')).join('+'):'없음';
+/* 단축키 설정 */
+const CODE={ArrowUp:'Up',ArrowDown:'Down',ArrowLeft:'Left',ArrowRight:'Right',Enter:'Return',Minus:'-',Equal:'=',BracketLeft:'[',BracketRight:']',Backslash:'\\',Semicolon:';',Quote:"'",Comma:',',Period:'.',Slash:'/',Backquote:'`',NumpadAdd:'numadd',NumpadSubtract:'numsub',NumpadMultiply:'nummult',NumpadDivide:'numdiv',NumpadDecimal:'numdec'};
+const toKey=c=>CODE[c]||(/^Key[A-Z]$/.test(c)?c[3]:/^Digit\d$/.test(c)?c[5]:/^Numpad\d$/.test(c)?'num'+c[6]:/^(F\d{1,2}|Insert|Delete|Home|End|PageUp|PageDown|Space|Tab)$/.test(c)?c:null);
+const HINT='바꿀 단축키를 누르고 새 키를 입력하세요. Backspace를 누르면 단축키를 없애요.';
+let wait=null;
+const kmsg=(t,bad)=>{$('kmsg').textContent=t;$('kmsg').className=bad?'error':''};
+const drawKeys=()=>document.querySelectorAll('[data-key]').forEach(b=>{const w=b.dataset.key===wait;b.className=w?'wait':'';b.textContent=w?'키를 누르세요':keyName(last.hotkeys[b.dataset.key])});
+const stopWait=()=>{if(wait){wait=null;api.listenKey(false);drawKeys()}};
+document.querySelectorAll('[data-key]').forEach(b=>b.onclick=e=>{if(wait===b.dataset.key)return stopWait();wait=b.dataset.key;api.listenKey(true);drawKeys();kmsg('Esc를 누르면 취소돼요.')});
+addEventListener('keydown',async e=>{
+  if(!wait)return;
+  e.preventDefault();e.stopPropagation();
+  if(e.repeat)return;
+  if(e.code==='Escape'){stopWait();return kmsg(HINT)}
+  const name=wait,mods=[e.ctrlKey&&'Control',e.altKey&&'Alt',e.shiftKey&&'Shift'].filter(Boolean);
+  let accel='';
+  if(e.code!=='Backspace'||mods.length){
+    const k=toKey(e.code);
+    if(!k){if(!/^(Control|Alt|Shift|Meta)/.test(e.code))kmsg('이 키는 단축키로 쓸 수 없어요. 다른 키를 눌러 주세요.',true);return}
+    accel=[...mods,k].join('+');
+  }
+  const err=await api.setKey(name,accel);
+  if(err){if(wait===name)api.listenKey(true);return kmsg(err,true)}
+  wait=null;drawKeys();kmsg(accel?keyName(accel)+'로 바꿨어요.':'단축키를 없앴어요.');
+},true);
+addEventListener('blur',()=>{if(wait){stopWait();kmsg(HINT)}});
+$('keysOpen').onclick=()=>{drawKeys();kmsg(HINT);$('keys').showModal()};
+$('keysClose').onclick=()=>$('keys').close();$('keys').onclose=stopWait;$('keys').oncancel=e=>{if(wait)e.preventDefault()};
+$('keysReset').onclick=()=>{stopWait();api.resetKeys();kmsg('기본 단축키로 되돌렸어요.')};
+const btn=(id,t,k)=>{$(id).children[0].textContent=t;$(id).children[1].textContent=keyName(k)};
+function drawList(s){
+  const had=document.activeElement?.dataset?.id;
+  $('list').replaceChildren(...s.items.map(i=>{
+    const d=document.createElement('div'),b=document.createElement('button'),c=document.createElement('input');
+    d.className='item'+(i.id===s.selected?' sel':'')+(i.visible?'':' off');
+    b.className='pick';b.dataset.id=i.id;b.textContent=i.name;b.onclick=()=>api.cmd('select',i.id);
+    c.type='checkbox';c.checked=i.visible;c.setAttribute('aria-label',i.name+' 보이기');c.onchange=()=>api.set(i.id,'visible',c.checked);
+    d.append(b,c);return d}));
+  if(had)$('list').querySelector(`[data-id="${had}"]`)?.focus();
+}
+api.onState(s=>{
+  last=s;
+  drawList(s);
+  drawKeys();
+  if(JSON.stringify(s.presets)!==drawn){drawn=JSON.stringify(s.presets);drawPresets(s.presets)}
+  document.documentElement.dataset.theme=s.app.dark?'dark':'light';
+  document.querySelectorAll('[data-theme-set]').forEach(b=>{const on=b.dataset.themeSet===s.app.theme;b.className=on?'on':'';b.setAttribute('aria-checked',on)});
+  $('autostart').checked=s.app.autostart;$('updateCheck').checked=s.app.updateCheck;
+  $('newver').hidden=!s.update;if(s.update)$('newver').textContent='새 버전 '+s.update.version+' 받기';
+  btn('edit',s.editing?'위치 고정':'위치 및 크기 조절',s.hotkeys.edit);$('edit').className=s.editing?'on':'';
+  btn('click','클릭 허용',s.hotkeys.click);$('click').className=s.clicking?'on':'';$('click').setAttribute('aria-pressed',s.clicking);
+  btn('hide',s.hiddenAll?'모두 보이기':'모두 숨기기',s.hotkeys.hide);$('hide').className=s.hiddenAll?'on':'';
+  $('kf').textContent=s.failedKeys.length?'다른 프로그램이 쓰는 단축키: '+s.failedKeys.map(keyName).join(', '):'';
+  const i=s.items.find(i=>i.id===s.selected);document.querySelector('main').hidden=!i;if(!i){cur=null;return}
+  if(i.id!==cur){cur=i.id;$('name').value=i.name;$('url').value=i.url;mask(true);calm();if(adding){adding=false;rename()}}
+  if(document.activeElement!==$('name'))$('name').value=i.name;
+  Z.forEach(k=>paint($(k),i.bounds[k]));R.forEach(k=>paint($(k),i[k]));C.forEach(k=>$(k).checked=i[k]);K.forEach(k=>$(k).value=i.crop[k]);$('cssOpen').className=i.css?'has':'';$('uncut').disabled=!K.some(k=>i.crop[k]);
+  s.editing?msg('','끌면 이동, 가장자리를 끌면 크기 조절, Alt를 누르고 끌면 자르기'):s.clicking?msg('','오버레이 안을 클릭할 수 있어요. 끄면 클릭이 다시 게임으로 가요.'):msg(i.status.kind,i.status.text);
+});api.ready();
+</script></html>
