@@ -7,9 +7,14 @@
 
 Windows 10 이상, 64비트 · 무료
 
-![화면 위에 떠 있는 채팅창과 후원 알림, 그리고 프로그램 창](docs/hero.png)
+<p>
+  <a href="docs/hero.png"><img src="docs/hero.png" width="49%" alt="모니터 화면 위에 채팅창, 후원 알림, 재생 중인 곡이 떠 있는 모습"></a>
+  <a href="docs/hero-2.png"><img src="docs/hero-2.png" width="49%" alt="오버레이를 켜기 전과 켠 뒤 비교"></a>
+  <a href="docs/hero-3.png"><img src="docs/hero-3.png" width="49%" alt="채팅창 위치를 옮기는 모습"></a>
+  <a href="docs/hero-4.png"><img src="docs/hero-4.png" width="49%" alt="위젯과 프로그램 창"></a>
+</p>
 
-<sub>쓰임새를 보여 주려고 만든 예시 화면이에요. 채팅과 후원은 실제가 아니에요.</sub>
+<sub>사진을 누르면 크게 볼 수 있어요. 쓰임새를 보여 주려고 만든 예시 화면이에요. 채팅과 후원은 실제가 아니에요.</sub>
 
 ## 이런 걸 띄울 수 있어요
 
