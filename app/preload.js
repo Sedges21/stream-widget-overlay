@@ -3,6 +3,7 @@ contextBridge.exposeInMainWorld('api', {
   ready: () => ipcRenderer.send('ready'),
   onState: fn => ipcRenderer.on('state', (_e, s) => fn(s)),
   onName: fn => ipcRenderer.on('name', (_e, n) => fn(n)),
+  onInset: fn => ipcRenderer.on('inset', (_e, v) => fn(v)),
   onMode: fn => ipcRenderer.on('mode', (_e, m) => fn(m)),
   setUrl: (id, u) => ipcRenderer.invoke('set-url', id, u),
   set: (id, k, v) => ipcRenderer.send('set', id, k, v),

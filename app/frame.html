@@ -5,18 +5,20 @@
 #f{position:fixed;inset:0;border:1px solid #fff;box-shadow:inset 0 0 0 1px rgba(0,0,0,.7);background:rgba(0,0,0,.02);cursor:move}
 /* 클릭 허용 중에는 점선 표시만 */
 .click #f{border-style:dashed;background:none;box-shadow:none;outline:1px solid rgba(0,0,0,.6);outline-offset:-2px}
-/* 이름은 끄는 동안에만 잠깐 */
-#n{position:fixed;left:6px;top:6px;max-width:calc(100% - 12px);padding:2px 7px;border-radius:3px;background:rgba(28,28,28,.85);color:#ececec;font:11px/1.4 "Segoe UI","Malgun Gothic",sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none;opacity:0}
-.drag #n{opacity:1}
-#bar{position:fixed;right:8px;top:8px;z-index:3;display:flex;gap:5px}
-#bar button{height:26px;padding:0 10px;border:1px solid rgba(0,0,0,.6);border-radius:4px;background:#fff;color:#111;font:600 12px "Segoe UI","Malgun Gothic",sans-serif;white-space:nowrap;cursor:pointer;opacity:.75}
+/* 위쪽 줄: 왼쪽은 이름과 크기, 오른쪽은 버튼. 화면 밖으로 나간 만큼(--l --t --r) 안으로 들인다 */
+#top{position:fixed;left:calc(6px + var(--l,0px));right:calc(8px + var(--r,0px));top:calc(8px + var(--t,0px));z-index:3;display:flex;align-items:flex-start;justify-content:flex-end;gap:6px;pointer-events:none;container-type:inline-size}
+/* 이름은 끄는 동안과 마우스를 올렸을 때 */
+#n{min-width:0;padding:4px 7px;border-radius:3px;background:rgba(28,28,28,.85);color:#ececec;font:11px/1.4 "Segoe UI","Malgun Gothic",sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;opacity:0}
+.drag #n,.hover #n{opacity:1}
+#bar{flex:none;margin-left:auto;display:flex;gap:5px}
+#bar button{pointer-events:auto;height:26px;padding:0 10px;border:1px solid rgba(0,0,0,.6);border-radius:4px;background:#fff;color:#111;font:600 12px "Segoe UI","Malgun Gothic",sans-serif;white-space:nowrap;cursor:pointer;opacity:.75}
 #bar button:hover,#bar button:focus-visible,.crop #c{opacity:1}
 #c{background:#1c1c1c!important;color:#fff!important}.crop #c{background:#fff!important;color:#111!important}
 /* 자르기 중: 굵은 점선 */
 .crop #f{border:2px dashed #fff}
-.drag #bar,.click #bar{display:none}
-@media(max-width:175px){#c{display:none}}
-@media(max-width:130px){#k span{display:none}}@media(max-height:44px){#bar{top:6px}}
+.drag #bar,.click #top{display:none}
+@container(max-width:160px){#c{display:none}.hover:not(.drag) #n{display:none}}
+@container(max-width:115px){#k span{display:none}}@media(max-height:44px){#top{top:6px}}
 i{position:fixed;z-index:1}
 [data-d=n],[data-d=s]{left:0;right:0;height:7px;cursor:ns-resize}[data-d=e],[data-d=w]{top:0;bottom:0;width:7px;cursor:ew-resize}
 [data-d*=n]{top:0}[data-d*=s]{bottom:0}[data-d*=w]{left:0}[data-d*=e]{right:0}
@@ -25,18 +27,20 @@ i{position:fixed;z-index:1}
 </style>
 <div id="f"></div>
 <i data-d="n"></i><i data-d="s"></i><i data-d="e"></i><i data-d="w"></i><i data-d="nw"></i><i data-d="ne"></i><i data-d="sw"></i><i data-d="se"></i>
-<div id="n"></div>
-<div id="bar"><button id="c">자르기</button><button id="k"><span>위치 </span>고정</button></div>
+<div id="top"><div id="n"></div><div id="bar"><button id="c">자르기</button><button id="k"><span>위치 </span>고정</button></div></div>
 <script>
 const tag=document.getElementById('n'),lock=document.getElementById('k'),bar=document.getElementById('bar'),cut=document.getElementById('c'),root=document.documentElement;let name='',on=false,crop=false;
 const setCrop=v=>{crop=v;root.classList.toggle('crop',v)};
 const label=()=>tag.textContent=name+'  '+innerWidth+' × '+innerHeight;
-api.onMode(m=>{root.classList.toggle('click',m==='click');if(m!=='edit')setCrop(false)});api.onName(n=>{name=n;label()});addEventListener('resize',label);
+api.onInset(([l,t,r])=>{for(const[k,v]of[['--l',l],['--t',t],['--r',r]])root.style.setProperty(k,v+'px')});
+api.onMode(m=>{root.classList.remove('drag');on=false;root.classList.toggle('click',m==='click');if(m!=='edit')setCrop(false)});api.onName(n=>{name=n;label()});addEventListener('resize',label);
 addEventListener('pointerdown',e=>{if(e.button||bar.contains(e.target))return;on=true;e.target.setPointerCapture?.(e.pointerId);root.classList.add('drag');const d=e.target.dataset?.d;api.drag(d?(crop||e.altKey?'crop:':'')+d:'move')});
 const end=()=>{if(!on)return;on=false;root.classList.remove('drag');api.cmd('drop')};
 for(const t of['pointerup','pointercancel','lostpointercapture'])addEventListener(t,end,true);
 const done=()=>{setCrop(false);api.cmd('lock')};
 lock.onclick=done;cut.onclick=()=>setCrop(!crop);
+for(const[t,v]of[['mouseover',true],['mouseleave',false]])root.addEventListener(t,()=>root.classList.toggle('hover',v));
+addEventListener('blur',end); // 놓는 신호를 못 받아도 버튼이 돌아오게
 addEventListener('dblclick',e=>{if(!bar.contains(e.target))done()});
 addEventListener('keydown',e=>{if(e.key==='Escape')crop?setCrop(false):done()});
 </script></html>

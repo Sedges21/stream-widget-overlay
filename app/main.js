@@ -30,6 +30,8 @@ const ITEM = {
 let cfg;                   // { items: [...], presets: [...], hotkeys, updateCheck, theme, nextId, window: 설정 창 크기·위치 }
 let update = null;         // 새 버전이 있으면 { version }
 let settingsWin, tray, selected = null, editing = false, clicking = false, hiddenAll = false, quitting = false;
+// 다른 창에 가려졌다 나온 투명 창을 Windows에서 다시 그리지 않는 일이 없게 한다
+app.commandLine.appendSwitch('disable-features', 'CalculateNativeWinOcclusion');
 const live = new Map();    // id -> { view, frame, status, cssKey, retry, styleJob }
 let failedKeys = [];        // 다른 프로그램이 먼저 쓰고 있어 등록하지 못한 단축키
 const ACTIONS = { click: () => setClicking(!clicking), edit: () => setEditing(!editing), hide: () => setHiddenAll(!hiddenAll) };
@@ -93,13 +95,18 @@ function checkUrl(s) {
   const local = u.protocol === 'http:' && ['localhost', '127.0.0.1'].includes(u.hostname);
   return u.protocol === 'https:' || local ? u.href : null;
 }
+// 이름을 직접 정해 등록했기 때문에 openAtLogin이 아니라 등록 목록에서 찾아야 한다
+function autostartOn() {
+  const s = app.getLoginItemSettings({ args: LOGIN.args });
+  return s.openAtLogin || (s.launchItems || []).some(i => i.name === LOGIN.name && i.enabled);
+}
 function pushState() {
   if (!alive(settingsWin)) return;
   settingsWin.webContents.send('state', {
     items: cfg.items.map(i => ({ ...i, status: live.get(i.id)?.status })),
     selected, editing, clicking, hiddenAll, hotkeys: cfg.hotkeys, failedKeys,
     presets: cfg.presets.map(p => p.name), update,
-    app: { version: app.getVersion(), theme: cfg.theme, dark: isDark(), updateCheck: cfg.updateCheck, autostart: app.getLoginItemSettings(LOGIN).openAtLogin }
+    app: { version: app.getVersion(), theme: cfg.theme, dark: isDark(), updateCheck: cfg.updateCheck, autostart: autostartOn() }
   });
 }
 function setStatus(id, kind, text) { const l = live.get(id); if (l) { l.status = { kind, text }; pushState(); } }
@@ -116,7 +123,7 @@ function openItem(item) {
   const view = new BrowserWindow({ ...base, focusable: false,
     webPreferences: { partition: `persist:overlay-${id}`, backgroundThrottling: false, contextIsolation: true, nodeIntegration: false, sandbox: true,
       preload: file('overlay-preload.js'), nodeIntegrationInSubFrames: true } }); // 영상 후원처럼 안쪽 프레임에서 나는 소리도 조절
-  const frame = new BrowserWindow({ ...base, ...shown(item), webPreferences: { preload: file('preload.js') } });
+  const frame = new BrowserWindow({ ...base, ...shown(item), webPreferences: { preload: file('preload.js'), backgroundThrottling: false } });
   const l = { view, frame, status: { kind: 'busy', text: '' }, cssKey: null, retry: null, styling: false, restyle: false, dim: false, playing: false, idleTimer: null, clicking: false };
   live.set(id, l);
 
@@ -144,9 +151,8 @@ function openItem(item) {
 
   frame.setAlwaysOnTop(true, 'screen-saver', 1);
   frame.loadFile(file('frame.html'));
-  frame.webContents.on('did-finish-load', () => frame.webContents.send('name', item.name));
+  frame.webContents.on('did-finish-load', () => { frame.webContents.send('name', item.name); frame.webContents.send('mode', clicking ? 'click' : 'edit'); l.inset = ''; placeFrame(id); });
   for (const w of [view, frame]) {
-    w.setContentProtection(item.hideFromCapture);
     w.on('close', e => { if (!quitting && live.has(id)) e.preventDefault(); });
   }
   load(id);
@@ -184,7 +190,7 @@ function applyStyle(id) {
          clip-path:${c.l || c.t || c.r || c.b ? `inset(${c.t / z}px ${c.r / z}px ${c.b / z}px ${c.l / z}px)` : 'none'}!important}
        body{${ownBg ? '' : 'background:transparent!important;'}${item.css ? 'margin:0;overflow:hidden' : 'margin:0!important;overflow:hidden!important'};
          ${opacity < 1 ? `opacity:${opacity}!important;` : ''}${item.idle ? 'transition:opacity .4s!important' : ''}}
-       ::-webkit-scrollbar{display:none!important}
+       ::-webkit-scrollbar{display:none!important}*{scrollbar-width:none!important}
        ${outlineCss(item.outline / z)}`,
       { cssOrigin: 'user' }); // 사용자 스타일의 !important는 페이지가 강제로 칠한 배경보다 우선한다
     if (old) await wc.removeInsertedCSS(old);
@@ -214,9 +220,27 @@ function wake(id) {
     l.dim = true; applyStyle(id);
   }, item.idle * 1000);
 }
+// 방송 화면에서 숨기기. Windows는 클릭이 통과하는 창에는 이 설정을 거절하므로 잠깐 풀고 적용한 뒤 되돌린다.
+// 테두리 창에는 적용하지 않는다. 적용하면 위치를 조절할 때 테두리와 버튼이 안 보일 수 있다.
+function applyCapture(id) {
+  const l = live.get(id), on = find(id).hideFromCapture;
+  if (!on && !l.hidden) return;
+  l.hidden = on;
+  l.view.setIgnoreMouseEvents(false);
+  l.view.setContentProtection(on);
+  l.view.setIgnoreMouseEvents(!clicking);
+}
+// 테두리 창을 보이는 영역에 맞추고, 화면 밖으로 나간 만큼 안쪽으로 들여서 이름과 버튼이 항상 화면 안에 있게 한다
+function placeFrame(id) {
+  const l = live.get(id), b = shown(find(id)), d = screen.getDisplayMatching(b).bounds;
+  l.frame.setBounds(b);
+  const inset = [Math.max(0, d.x - b.x), Math.max(0, d.y - b.y), Math.max(0, b.x + b.width - d.x - d.width)];
+  if (`${inset}` !== l.inset) { l.inset = `${inset}`; l.frame.webContents.send('inset', inset); }
+}
 // 보임/숨김과 편집 테두리를 현재 상태에 맞춘다
 function sync(id) {
   const l = live.get(id), item = find(id), show = item.visible && !hiddenAll;
+  const appear = show && !l.view.isVisible();
   if (show !== l.view.isVisible()) show ? l.view.showInactive() : l.view.hide();
   // 클릭 허용: 페이지가 마우스를 받고, 테두리는 표시만 한다
   if (l.clicking !== clicking) {
@@ -226,12 +250,15 @@ function sync(id) {
     l.view.setAlwaysOnTop(true, 'screen-saver');
     l.view.setIgnoreMouseEvents(!clicking);
     l.frame.setIgnoreMouseEvents(clicking);
-  }
+    applyCapture(id);
+  } else if (appear) applyCapture(id); // 숨겼다 다시 띄우면 풀릴 수 있어 다시 적용
   if ((editing || clicking) && l.dim) wake(id);
   if (show && (editing || clicking)) {
     l.frame.webContents.send('mode', clicking ? 'click' : 'edit');
+    placeFrame(id);
     if (!l.frame.isVisible()) l.frame.showInactive();
     l.frame.moveTop();
+    l.frame.webContents.invalidate(); // 숨겼다 다시 띄울 때 꼭 새로 그리게
   } else l.frame.hide();
 }
 function syncAll() { cfg.items.forEach(i => sync(i.id)); refreshMenu(); pushState(); }
@@ -239,13 +266,13 @@ function syncAll() { cfg.items.forEach(i => sync(i.id)); refreshMenu(); pushStat
 function setBounds(id, b) {
   const l = live.get(id), item = find(id);
   item.bounds = b;
-  l.view.setBounds(b); l.frame.setBounds(shown(item));
+  l.view.setBounds(b); placeFrame(id);
   saveCfg();
 }
 function setCrop(id, c) {
   const item = find(id);
   item.crop = fitCrop(c, item.bounds);
-  live.get(id).frame.setBounds(shown(item));
+  placeFrame(id);
   applyStyle(id); saveCfg();
 }
 function setEditing(on) {
@@ -449,7 +476,7 @@ ipcMain.on('set', (_e, id, key, val) => {
   else if (key === 'css') { item.css = String(val).slice(0, 100000); applyCss(id); applyStyle(id); pushState(); }
   else if (LIMIT[key]) { item[key] = clamp(val, LIMIT[key], ITEM[key]); applyStyle(id); }
   else if (key === 'mute') { item.mute = !!val; applyStyle(id); }
-  else if (key === 'hideFromCapture') { item.hideFromCapture = !!val; const l = live.get(id); l.view.setContentProtection(!!val); l.frame.setContentProtection(!!val); }
+  else if (key === 'hideFromCapture') { item.hideFromCapture = !!val; applyCapture(id); }
   else if (key === 'visible') { item.visible = !!val; syncAll(); }
   else if (key === 'name') { item.name = String(val).trim().slice(0, 30) || `오버레이 ${id}`; live.get(id).frame.webContents.send('name', item.name); pushState(); }
   saveCfg();
@@ -459,7 +486,7 @@ ipcMain.on('overlay-volume', e => { e.returnValue = (find(itemOf(e.sender))?.vol
 ipcMain.on('overlay-activity', e => wake(itemOf(e.sender)));
 ipcMain.on('preset', (_e, act, name) => ({ save: savePreset, apply: applyPreset, remove: removePreset }[act]?.(name)));
 ipcMain.on('app-set', (_e, key, on) => {
-  if (key === 'autostart') app.setLoginItemSettings({ ...LOGIN, openAtLogin: !!on });
+  if (key === 'autostart') app.setLoginItemSettings({ ...LOGIN, openAtLogin: !!on, enabled: !!on });
   else if (key === 'theme' && ['light', 'dark', 'system'].includes(on)) { cfg.theme = on; saveCfg(); applyTheme(); }
   else if (key === 'updateCheck') { cfg.updateCheck = !!on; saveCfg(); if (on) checkUpdate(); }
   pushState();

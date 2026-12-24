@@ -1,7 +1,7 @@
 {
   "name": "stream-widget-overlay",
   "productName": "방송 위젯 오버레이",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "description": "방송 위젯(채팅창, 후원 알림 등)을 게임 위에 투명하게 띄우는 오버레이",
   "author": "Sedges21",
   "main": "main.js"
