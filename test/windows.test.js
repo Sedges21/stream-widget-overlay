@@ -19,8 +19,8 @@ require('../app/main.js');
 app.whenReady().then(async()=>{await wait(5000);const all=s=>BrowserWindow.getAllWindows().filter(w=>w.webContents.getURL().includes(s)),S=c=>all('settings.html')[0].webContents.executeJavaScript(c);
  const id=w=>String(w.getNativeWindowHandle().readBigUInt64LE()),h=[1,2].map(n=>id(all('8125/'+n)[0]));
  const look=()=>new Promise((ok,no)=>execFile('powershell',['-NoProfile','-ExecutionPolicy','Bypass','-File',ps,...h],(e,o,x)=>e?no(new Error(x||e)):ok(JSON.parse(o))));
- const PINK='255,0,255',W='255,255,255';let v;
- const check=async(n,edges)=>{v=await look();L(n,v,v.body[0]===PINK&&v.body[1]!==PINK&&v.aff[1]===17&&v.edge.every(e=>(e===W)===edges))};
+ const pink=c=>{const[r,g,b]=c.split(',').map(Number);return r>235&&g<20&&b>235},W='255,255,255';let v; // 위치 조절 중에는 아주 옅은 막이 깔려 색이 조금 어두워진다
+ const check=async(n,edges)=>{v=await look();L(n,v,pink(v.body[0])&&!pink(v.body[1])&&v.aff[1]===17&&v.edge.every(e=>(e===W)===edges))};
  await check('normal: 1 visible, 2 hidden from capture',false);
  for(let i=0;i<2;i++){await S("api.cmd('edit')");await wait(900);await check('edit: both borders on screen',true);await S("api.cmd('edit')");await wait(700)}
  await S("api.cmd('hide')");await wait(500);await S("api.cmd('hide')");await wait(900);await check('after hide and show',false);
