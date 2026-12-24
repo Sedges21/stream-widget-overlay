@@ -5,10 +5,10 @@ const TMP=path.join(os.tmpdir(),'overlay-test'),OUT=process.env.SHOTS||path.join
 fs.rmSync(TMP,{recursive:true,force:true});for(const d of['user','app/CimeChatOverlay','shots'])fs.mkdirSync(path.join(TMP,d),{recursive:true});fs.mkdirSync(OUT,{recursive:true});
 fs.writeFileSync(path.join(TMP,'app/CimeChatOverlay/config.json'),JSON.stringify({url:'',bounds:{x:40,y:120,width:380,height:570},zoom:110,background:30,mute:false,opacity:100,hideFromCapture:true}));
 app.setPath('appData',path.join(TMP,'app'));app.setPath('userData',path.join(TMP,'user'));
-const login={openAtLogin:false};app.setLoginItemSettings=o=>Object.assign(login,o);app.getLoginItemSettings=()=>login;
+const login={openAtLogin:false};app.setLoginItemSettings=o=>Object.assign(login,o);app.getLoginItemSettings=()=>({openAtLogin:false,launchItems:login.openAtLogin?[{name:login.name,enabled:login.enabled}]:[]}); // Windows처럼 이름을 정하면 openAtLogin은 false
 let latest='v0.0.1',opened=[];const realFetch=net.fetch;net.fetch=async u=>({ok:true,json:async()=>({tag_name:latest}),url:u});shell.openExternal=async u=>{opened.push(u)};
 // 같은 주소의 로컬 페이지로 확대 비율 분리 확인
-require('http').createServer((q,r)=>{r.setHeader('content-type','text/html; charset=utf-8');if(q.url==='/chat')return r.end('<!doctype html><style>body{background:#0f0f0f}.m{color:rgb(255,0,0)!important;font-size:20px}</style><body><div id=c></div><p class=m id=m>채팅</p>');if(q.url==='/sound')return r.end('<!doctype html><body><video id=v></video><iframe id=f src="http://localhost:8123/inner"></iframe>');if(q.url==='/inner')return r.end('<!doctype html><body><audio id=v></audio>');if(q.url==='/txt')return r.end('<!doctype html><body><p style="font:700 60px sans-serif;color:#fff;margin:20px">글자 ABC</p>');if(q.url==='/yt')return r.end('<!doctype html><html dark><style>html[dark]{color-scheme:dark;background:#0f0f0f!important}</style><body><div style="position:absolute;inset:0;background:#0f0f0f"></div>');r.end('<body style="background:red"><button onclick="window.hit=1" style="position:fixed;left:0;top:0;width:200px;height:100px">페이지</button>')}).listen(8123);
+require('http').createServer((q,r)=>{r.setHeader('content-type','text/html; charset=utf-8');if(q.url==='/chat')return r.end('<!doctype html><style>body{background:#0f0f0f}.m{color:rgb(255,0,0)!important;font-size:20px}</style><body><div id=c></div><p class=m id=m>채팅</p>');if(q.url==='/sound')return r.end('<!doctype html><body><video id=v></video><iframe id=f src="http://localhost:8123/inner"></iframe>');if(q.url==='/inner')return r.end('<!doctype html><body><audio id=v></audio>');if(q.url==='/scroll')return r.end('<!doctype html><style>*{scrollbar-color:#ccc #fff}</style><body><div id=d style="width:200px;height:80px;overflow:scroll"><div style="width:900px;height:900px">x</div></div>');if(q.url==='/txt')return r.end('<!doctype html><body><p style="font:700 60px sans-serif;color:#fff;margin:20px">글자 ABC</p>');if(q.url==='/yt')return r.end('<!doctype html><html dark><style>html[dark]{color-scheme:dark;background:#0f0f0f!important}</style><body><div style="position:absolute;inset:0;background:#0f0f0f"></div>');r.end('<body style="background:red"><button onclick="window.hit=1" style="position:fixed;left:0;top:0;width:200px;height:100px">페이지</button>')}).listen(8123);
 const wait=ms=>new Promise(r=>setTimeout(r,ms));let bad=0;
 const L=(k,v,ok)=>{if(ok===false)bad++;console.log('CHK',ok===undefined?'  ':ok?'ok':'NG',k,JSON.stringify(v))};
 require('../app/main.js');
@@ -55,6 +55,15 @@ app.whenReady().then(async()=>{try{
  L('others untouched',[b.getBounds(),all('empty.html')[0].getBounds()],b.getBounds().width===400&&all('empty.html')[0].getBounds().x===40);
  await shot(set,'settings_edit');
  await shot(f,'frame_big');v=await press();L('lock button',v,!v[1].some(Boolean)&&v[2]);await S("$('edit').click()");await wait(300);
+ // 오버레이가 화면 밖으로 나가도 이름과 버튼은 화면 안에 있어야 한다
+ {const D=screen.getPrimaryDisplay().bounds,o=f.getBounds(),pull=async(dx,dy)=>{p={x:500,y:500};M('mouseDown',100,100);await wait(100);p={x:500+dx,y:500+dy};await wait(150);M('mouseUp',100,100);await wait(200)};
+ const inside=async()=>{const b=f.getBounds(),r=await f.webContents.executeJavaScript("[...document.querySelectorAll('#k,#n')].map(e=>{const q=e.getBoundingClientRect();return[q.x,q.y,q.right,q.bottom,q.width,getComputedStyle(e).opacity]})");return[r.every(q=>q[4]>0&&b.x+q[0]>=D.x&&b.y+q[1]>=D.y&&b.x+q[2]<=D.x+D.width&&b.y+q[3]<=D.y+D.height),r.map(q=>q[5])]};
+ M('mouseMove',300,120);await wait(150);v=await inside();L('name on hover',v,v[0]&&v[1][0]==='1');
+ for(const[n,dx,dy]of[['top',0,-o.y-60],['left',-o.x-250,0],['right',D.width-o.x-330,0],['corner',D.width-o.x-330,-o.y-60]]){await pull(dx,dy);v=await inside();L('buttons inside: '+n,[f.getBounds().x,f.getBounds().y,v],v[0]);if(n==='corner')await shot(f,'frame_corner');await pull(-dx,-dy)}
+ await pull(D.width-o.x-90,0);v=await f.webContents.executeJavaScript("(()=>{const q=document.getElementById('k').getBoundingClientRect();return[q.x,q.right]})()");L('narrow strip',v,f.getBounds().x+v[1]<=D.x+D.width&&v[0]>=0);await pull(-(D.width-o.x-90),0);
+ L('back in place',f.getBounds(),JSON.stringify(f.getBounds())===JSON.stringify(o));
+ // 끄는 도중 단축키로 고정하고 다시 켜도 버튼이 돌아온다
+ p={x:500,y:500};M('mouseDown',100,100);await wait(100);await S("api.cmd('edit')");await wait(200);await S("api.cmd('edit')");await wait(300);v=await f.webContents.executeJavaScript("[document.documentElement.className,getComputedStyle(document.getElementById('bar')).display]");L('buttons after interrupted drag',v,v[1]==='flex'&&!v[0].includes('drag'));}
  M('mouseDown',100,100,1);M('mouseUp',100,100,1);M('mouseDown',100,100,2);M('mouseUp',100,100,2);await wait(300);L('dblclick locks',F.map(f=>f.isVisible()),!F.some(f=>f.isVisible()));
  // 배경을 강제로 칠하는 페이지(유튜브 형태)에서 불투명도
  {const alpha=async()=>{const i=await a.webContents.capturePage(),z=i.getSize(),m=i.toBitmap();return m[(Math.floor(z.height/2)*z.width+Math.floor(z.width/2))*4+3]};
@@ -68,6 +77,13 @@ app.whenReady().then(async()=>{try{
  await S("$('outline').value=2;$('outline').oninput({target:$('outline')})");await wait(500);const o2=await cnt();await shot(a,'outline');
  await S("$('outline').value=0;$('outline').oninput({target:$('outline')})");await wait(500);const o3=await cnt();
  L('outline',[o0,o2,o3,await S("$('outline').nextElementSibling.textContent")],o0[0]===0&&o2[0]>1000&&Math.abs(o2[1]-o0[1])<o0[1]*.1&&o3[0]===0);}
+ // 스크롤바 숨기기, 방송 화면에서 숨기기 적용 순서
+ {await S("$('url').value='http://127.0.0.1:8123/scroll';$('save').click()");await wait(900);v=await a.webContents.executeJavaScript("[d.offsetHeight-d.clientHeight,d.offsetWidth-d.clientWidth]");L('no scrollbars',v,''+v==='0,0');
+ const calls=[],fr=all('frame.html')[1];for(const[w,n]of[[a,'view'],[fr,'frame']])for(const k of['setContentProtection','setIgnoreMouseEvents']){const o=w[k].bind(w);w[k]=x=>{calls.push([n,k==='setContentProtection'?'protect':'ignore',x].join(' '));o(x)}}
+ const was=cfg().items[1].hideFromCapture;if(was){await S("$('hideFromCapture').click()");await wait(200)}calls.length=0;
+ await S("$('hideFromCapture').click()");await wait(200);L('hide on: click-through lifted first',calls,calls.join()==='view ignore false,view protect true,view ignore true');calls.length=0;
+ await S("$('hide').click()");await wait(200);await S("$('hide').click()");await wait(300);L('hide kept after reshow',calls,calls.join()==='view ignore false,view protect true,view ignore true');calls.length=0;
+ await S("$('hideFromCapture').click()");await wait(200);L('hide off',calls,calls.includes('view protect false')&&calls.at(-1)==='view ignore true'&&!calls.some(c=>c.startsWith('frame protect')));if(was)await S("$('hideFromCapture').click()");await wait(200);}
  // 사용자 지정 CSS, 흐려지기, 음량
  {const J=c=>a.webContents.executeJavaScript(c),set1=(k,n)=>S(`$('${k}').value=${n};$('${k}').oninput({target:$('${k}')})`),go=async u=>{await S(`$('url').value='http://127.0.0.1:8123/${u}';$('save').click()`);await wait(900)};
  await set1('opacity',100);await go('chat');
@@ -122,11 +138,11 @@ app.whenReady().then(async()=>{try{
  await S("$('name').value='';$('name').oninput({target:$('name')});$('name').blur()");await wait(300);L('blank name',await S("$('name').value"),(await S("$('name').value"))==='오버레이 2');}
  // 클릭 허용
  {const V=[a,b,all('empty.html')[0]],calls=[];for(const w of[...V,...F]){const o=w.setIgnoreMouseEvents.bind(w);w.setIgnoreMouseEvents=v=>{calls.push([V.includes(w)?'view':'frame',v]);o(v)}}
- await S("$('click').click()");await wait(300);L('click on',[calls,V.map(w=>w.isFocusable()),F.map(f=>f.isVisible())],calls.filter(c=>c[0]==='view'&&c[1]===false).length===3&&calls.filter(c=>c[0]==='frame'&&c[1]===true).length===3&&V.every(w=>w.isFocusable())&&F.every(f=>f.isVisible()));
+ await S("$('click').click()");await wait(300);L('click on',[calls,V.map(w=>w.isFocusable()),F.map(f=>f.isVisible())],calls.filter(c=>c[0]==='view'&&c[1]===false).length>=3&&calls.filter(c=>c[0]==='view').at(-1)[1]===false&&calls.filter(c=>c[0]==='frame'&&c[1]===true).length===3&&V.every(w=>w.isFocusable())&&F.every(f=>f.isVisible()));
  a.webContents.sendInputEvent({type:'mouseDown',x:50,y:50,button:'left',clickCount:1});a.webContents.sendInputEvent({type:'mouseUp',x:50,y:50,button:'left',clickCount:1});await wait(150);
  L('page clicked',await a.webContents.executeJavaScript('window.hit'),(await a.webContents.executeJavaScript('window.hit'))===1);
  await shot(set,'settings_click');await shot(F[1],'frame_click');
- calls.length=0;await S("$('edit').click()");await wait(300);L('edit replaces click',calls,calls.filter(c=>c[0]==='view'&&c[1]===true).length===3&&calls.filter(c=>c[0]==='frame'&&c[1]===false).length===3&&V.every(w=>!w.isFocusable()));
+ calls.length=0;await S("$('edit').click()");await wait(300);L('edit replaces click',calls,calls.filter(c=>c[0]==='view'&&c[1]===true).length>=3&&calls.filter(c=>c[0]==='view').at(-1)[1]===true&&calls.filter(c=>c[0]==='frame'&&c[1]===false).length===3&&V.every(w=>!w.isFocusable()));
  await S("$('edit').click()");await wait(200);await S("$('click').click()");await wait(150);await S("$('click').click()");await wait(200);L('click off',F.map(f=>f.isVisible()),!F.some(f=>f.isVisible())&&V.every(w=>!w.isFocusable()&&w.isAlwaysOnTop()));}
  await S("document.querySelectorAll('.item input')[1].click()");await wait(200);L('one hidden',[a.isVisible(),b.isVisible()],!a.isVisible()&&b.isVisible());
  await S("$('hide').click()");await wait(200);L('all hidden',b.isVisible(),!b.isVisible());await S("$('hide').click()");await wait(200);L('restore',[a.isVisible(),b.isVisible()],!a.isVisible()&&b.isVisible());
