@@ -3,7 +3,7 @@
   "private": true,
   "scripts": {
     "start": "electron app",
-    "test": "electron test/app.test.js && electron test/volume.test.js",
+    "test": "electron test/app.test.js && electron test/volume.test.js && electron test/windows.test.js",
     "build": "electron-builder --win --x64 -c builder.json --publish never"
   },
   "devDependencies": {
